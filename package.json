@@ -1,0 +1,18 @@
+{
+  "name": "pingcode-mcp",
+  "version": "1.0.0",
+  "description": "基于 PingCode Open API 的本地只读 MCP 服务",
+  "scripts": {
+    "build": "swiftc key.swift -o key",
+    "start": "node server.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}
