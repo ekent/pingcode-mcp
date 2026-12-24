@@ -36,3 +36,25 @@ unset pat
 ## 验证
 
 运行 `npm test` 通过 MCP 客户端查询真实数据。默认选择分配给当前账号的首个工作项，也可以用 `PINGCODE_TEST_KEY=DEMO-123 npm test` 指定当前账号负责的工作项。测试需要至少一个可查询的工作项。
+
+## 企业应用模式
+
+在管理后台的「应用 → 凭据管理」创建 Client Credentials 应用。服务只提供查询工具，建议按需分配读取权限。企业凭据独立保存在 macOS 钥匙串的 T3-PingCode-Enterprise 条目。首次配置时运行以下 zsh 命令，已有凭据时跳过。
+
+```zsh
+npm run build:enterprise
+read -r 'cid?Client ID：'
+read -rs 'secret?Client Secret：'
+printf '%s\n%s' "$cid" "$secret" | node -e 'const [client_id,client_secret]=require("fs").readFileSync(0,"utf8").split("\n");process.stdout.write(JSON.stringify({client_id,client_secret}))' | ./enterprise-key --enterprise add
+unset cid secret
+```
+
+在工具目录创建已被 Git 忽略的 local.json，内容为 `{"auth":"enterprise","memberId":"替换为本人在 PingCode 的成员 ID"}`。成员 ID 用于 mine 筛选。若已有个人令牌，可在本机运行以下命令核对 ID。
+
+```sh
+PINGCODE_AUTH=personal node --input-type=module -e 'import {memberId} from "./api.mjs"; console.log(await memberId())'
+```
+
+客户端环境变量 PINGCODE_AUTH 优先于本地配置。enterprise 使用企业凭据，personal 显式切换回个人令牌。修改后重启 MCP 进程。企业模式首次查询时获取令牌，缓存在进程内，剩余有效期不足一天时在下次请求前更新。收到 HTTP 401 后重新申请并重试一次。企业应用被删除或密钥被重置时需要人工更新凭据，不会自动切换身份。
+
+运行 `node --test auth.test.mjs` 离线验证续期逻辑。运行 `npm test` 验证真实查询。

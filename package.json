@@ -5,7 +5,8 @@
   "scripts": {
     "build": "swiftc key.swift -o key",
     "start": "node server.mjs",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "build:enterprise": "swiftc key.swift -o enterprise-key"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

@@ -1,8 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { get } from "./api.mjs";
-const server = new McpServer({ name: "pingcode", version: "1.0.0" });
+import { get, memberId } from "./api.mjs";
+const server = new McpServer({ name: "pingcode", version: "1.1.0" });
 const id = z.string().regex(/^[a-zA-Z0-9_-]+$/);
 const page = {
   page_index: z.number().int().nonnegative().default(0),
@@ -60,7 +60,8 @@ tool(
     ),
   },
   async ({ mine, ...args }) => {
-    if (mine) args.assignee_id = (await get("myself")).id;
+    if (!args.keywords?.trim()) delete args.keywords;
+    if (mine) args.assignee_id = await memberId();
     const d = await get("pjm/workitems", args);
     return { ...d, values: d.values.map(brief) };
   },

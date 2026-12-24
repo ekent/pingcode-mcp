@@ -1,6 +1,7 @@
 import Foundation
 import Security
-let q: [String:Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"T3-PingCode-Local",kSecAttrAccount as String:NSUserName()]
+let service = CommandLine.arguments.contains("--enterprise") ? "T3-PingCode-Enterprise" : "T3-PingCode-Local"
+let q: [String:Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,kSecAttrAccount as String:NSUserName()]
 if CommandLine.arguments.last == "add" {
  let data = FileHandle.standardInput.readDataToEndOfFile()
  guard data.count > 16 else {exit(2)}
