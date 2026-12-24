@@ -1,17 +1,18 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { workitem, states, updateState } from "./states.mjs";
 import { get, memberId } from "./api.mjs";
-const server = new McpServer({ name: "pingcode", version: "1.1.0" });
+const server = new McpServer({ name: "pingcode", version: "1.2.0" });
 const id = z.string().regex(/^[a-zA-Z0-9_-]+$/);
 const page = {
   page_index: z.number().int().nonnegative().default(0),
   page_size: z.number().int().min(1).max(50).default(20),
 };
-function tool(name, description, inputSchema, fn) {
+function tool(name, description, inputSchema, fn, readOnlyHint = true) {
   server.registerTool(
     name,
-    { description, inputSchema, annotations: { readOnlyHint: true } },
+    { description, inputSchema, annotations: { readOnlyHint } },
     async (args) => {
       const data = await fn(args);
       return { content: [{ type: "text", text: JSON.stringify(data) }] };
@@ -70,17 +71,28 @@ tool(
   "workitem",
   "按完整编号如 DEMO-123 或工作项 id 获取详情、描述和属性。",
   { key: id },
+  ({ key }) => workitem(key),
+);
+tool(
+  "workitem_states",
+  "按编号或内部 ID 查询当前状态与该类型的状态列表，实际流转由 PingCode 校验。",
+  { key: id },
   async ({ key }) => {
-    if (/-\d+$/.test(key)) {
-      const d = await get("pjm/workitems", { keywords: key });
-      const match = d.values.find(
-        (i) => i.whole_identifier?.toUpperCase() === key.toUpperCase(),
-      );
-      if (!match) throw Error("未找到匹配的工作项");
-      key = match.id;
-    }
-    return get("pjm/workitems/" + key);
+    const item = await workitem(key);
+    return { item: brief(item), states: await states(item) };
   },
+);
+const stateName = z.string().trim().min(1);
+tool(
+  "update_workitem_state",
+  "修改单个工作项状态。先查当前状态，修复并自测通过后设为已修复，不得关闭。",
+  {
+    key: id,
+    expected_state: stateName.describe("当前状态名称"),
+    target_state: stateName.describe("目标状态名称"),
+  },
+  updateState,
+  false,
 );
 for (const path of ["comments", "attachments"]) {
   tool(

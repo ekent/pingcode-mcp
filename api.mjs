@@ -60,13 +60,28 @@ export async function memberId() {
   if (!config.memberId) throw Error("企业模式需要在 local.json 设置 memberId");
   return config.memberId;
 }
-export async function get(path, params = {}) {
+export function get(path, params = {}) {
+  return request(path, params);
+}
+export function patchState(id, stateId) {
+  return request(
+    "pjm/workitems/" + encodeURIComponent(id),
+    {},
+    { state_id: stateId },
+  );
+}
+async function request(path, params, body) {
   const url = new URL(root + path);
   url.search = new URLSearchParams(params);
   for (let attempt = 0; attempt < 2; attempt++) {
     const auth = await credentials();
     const res = await fetch(url, {
-      headers: { Authorization: "Bearer " + auth.token },
+      method: body ? "PATCH" : "GET",
+      headers: {
+        Authorization: "Bearer " + auth.token,
+        ...(body && { "Content-Type": "application/json" }),
+      },
+      body: body && JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(18000),
     });
@@ -76,6 +91,8 @@ export async function get(path, params = {}) {
       continue;
     }
     if (!res.ok) throw Error("PingCode HTTP " + res.status);
-    return res.json();
+    if (!body) return res.json();
+    await res.body?.cancel();
+    return;
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "pingcode-mcp",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "基于 PingCode Open API 的本地只读 MCP 服务",
   "scripts": {
     "build": "swiftc key.swift -o key",

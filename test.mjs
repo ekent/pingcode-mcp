@@ -15,7 +15,12 @@ async function call(name, args = {}) {
   return JSON.parse(r.content[0].text);
 }
 try {
-  console.log((await c.listTools()).tools.map((t) => t.name));
+  const { tools } = await c.listTools();
+  assert.deepEqual(
+    tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name),
+    ["update_workitem_state"],
+  );
+  console.log(tools.map((t) => t.name));
   const d = await call("workitems", {
     mine: true,
     keywords: process.env.PINGCODE_TEST_KEY || "",
@@ -26,6 +31,9 @@ try {
   assert.ok(i?.key, "请指定分配给当前账号的有效工作项");
   const full = await call("workitem", { key: i.key });
   assert.equal(full.id, i.id);
+  const options = await call("workitem_states", { key: i.key });
+  assert.ok(options.states.some((s) => s.id === full.state.id));
+  console.log(options.states.map((s) => [s.name, s.blocked]));
   for (const name of ["comments", "attachments", "projects"])
     console.log(
       name,
