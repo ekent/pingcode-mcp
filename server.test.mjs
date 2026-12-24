@@ -17,11 +17,18 @@ for (const setting of [undefined, "false", "true"]) {
         env,
       }),
     );
+    if (setting === "true") {
+      const result = await client.callTool({
+        name: "add_comment",
+        arguments: { key: "DEMO-1", content: "demo", confirm: false },
+      });
+      assert.equal(result.isError, true);
+    }
     const { tools } = await client.listTools();
-    assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 6);
+    assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 7);
     assert.deepEqual(
       tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name),
-      setting === "true" ? ["update_workitem_state"] : [],
+      setting === "true" ? ["update_workitem_state", "add_comment"] : [],
     );
   });
 }

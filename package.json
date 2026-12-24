@@ -1,11 +1,11 @@
 {
   "name": "pingcode-mcp",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "PingCode MCP server for work items, comments, attachments and guarded state transitions",
   "scripts": {
     "build": "swiftc key.swift -o key",
     "start": "node server.mjs",
-    "test": "node --test auth.test.mjs states.test.mjs server.test.mjs",
+    "test": "node --test auth.test.mjs states.test.mjs server.test.mjs media.test.mjs",
     "build:enterprise": "swiftc key.swift -o enterprise-key",
     "test:live": "node test.mjs"
   },
@@ -26,7 +26,8 @@
     "api.mjs",
     "key.swift",
     "README.en.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "media.mjs"
   ],
   "repository": {
     "type": "git",

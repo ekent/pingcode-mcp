@@ -91,13 +91,29 @@ export function patchState(id, stateId) {
     { state_id: stateId },
   );
 }
-async function request(path, params, body) {
+export async function postComment(workitemId, content, replyId) {
+  if (!writesEnabled) throw Error("评论写入未启用");
+  const data = await request(
+    "comments",
+    {},
+    {
+      principal_type: "workitem",
+      principal_id: workitemId,
+      content,
+      reply_comment_id: replyId,
+    },
+    "POST",
+  );
+  if (!data?.id) throw Error("评论结果未知，请回查评论，不要重复提交");
+  return { id: data.id, workitem_id: workitemId, reply_comment_id: replyId };
+}
+async function request(path, params, body, method = body ? "PATCH" : "GET") {
   const url = new URL(root + path);
   url.search = new URLSearchParams(params);
   for (let attempt = 0; attempt < 2; attempt++) {
     const auth = await credentials();
     const res = await fetch(url, {
-      method: body ? "PATCH" : "GET",
+      method,
       headers: {
         Authorization: "Bearer " + auth.token,
         ...(body && { "Content-Type": "application/json" }),
@@ -112,7 +128,7 @@ async function request(path, params, body) {
       continue;
     }
     if (!res.ok) throw Error("PingCode HTTP " + res.status);
-    if (!body) return res.json();
+    if (method !== "PATCH") return res.json();
     await res.body?.cancel();
     return;
   }

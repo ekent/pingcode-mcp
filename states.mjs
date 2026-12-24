@@ -1,6 +1,6 @@
 import { get, patchState } from "./api.mjs";
 
-export async function workitem(key) {
+export async function workitem(key, params = {}) {
   let id = key;
   if (/-\d+$/.test(key)) {
     const d = await get("pjm/workitems", { keywords: key });
@@ -10,7 +10,7 @@ export async function workitem(key) {
     if (matches.length !== 1) throw Error("未找到唯一匹配的工作项");
     id = matches[0].id;
   }
-  const item = await get("pjm/workitems/" + encodeURIComponent(id));
+  const item = await get("pjm/workitems/" + encodeURIComponent(id), params);
   if (
     item.id !== id ||
     (id !== key && item.whole_identifier?.toUpperCase() !== key.toUpperCase())

@@ -3,7 +3,14 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { workitem, states, updateState } from "./states.mjs";
-import { get, memberId, writesEnabled } from "./api.mjs";
+import {
+  describe,
+  cleanFile,
+  readImage,
+  download,
+  downloadDir,
+} from "./media.mjs";
+import { get, memberId, writesEnabled, postComment } from "./api.mjs";
 import { readFileSync } from "node:fs";
 const { version } = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
@@ -14,7 +21,7 @@ if (process.argv.includes("--version")) {
 }
 if (process.argv.includes("--help")) {
   console.log(
-    "pingcode-mcp [--version] [--help]\nMCP stdio server. Set PINGCODE_TOKEN or PINGCODE_CLIENT_ID + PINGCODE_CLIENT_SECRET. State updates require PINGCODE_ALLOW_WRITE=true.\nhttps://github.com/ekent/pingcode-mcp",
+    "pingcode-mcp [--version] [--help]\nMCP stdio server. Set PINGCODE_TOKEN or PINGCODE_CLIENT_ID + PINGCODE_CLIENT_SECRET. State updates and comments require PINGCODE_ALLOW_WRITE=true.\nhttps://github.com/ekent/pingcode-mcp",
   );
   process.exit(0);
 }
@@ -84,9 +91,9 @@ tool(
 );
 tool(
   "workitem",
-  "按完整编号如 DEMO-123 或工作项 id 获取详情、描述和属性。",
+  "按完整编号如 DEMO-123 或工作项 id 获取详情和正文图片索引，使用 read_image 查看图片。",
   { key: id },
-  ({ key }) => workitem(key),
+  async ({ key }) => describe(await workitem(key)),
 );
 tool(
   "workitem_states",
@@ -111,16 +118,79 @@ if (writesEnabled)
     false,
   );
 for (const path of ["comments", "attachments"]) {
+  const comments = path === "comments";
   tool(
     path,
-    "按工作项 id 查询" + (path === "comments" ? "评论" : "附件列表"),
-    { workitem_id: id, ...page },
-    ({ workitem_id, ...args }) =>
-      get(path, {
+    comments
+      ? "获取工作项评论及正文图片索引"
+      : "列出工作项附件，传 comment_id 可查评论附件",
+    {
+      workitem_id: id,
+      ...page,
+      ...(!comments && { comment_id: id.optional() }),
+    },
+    async ({ workitem_id, ...args }) => {
+      const data = await get(path, {
         ...args,
         principal_type: "workitem",
         principal_id: workitem_id,
-      }),
+      });
+      return {
+        ...data,
+        values: data.values.map((v) =>
+          comments ? describe(v, "content") : cleanFile(v),
+        ),
+      };
+    },
   );
 }
+server.registerTool(
+  "read_image",
+  {
+    description:
+      "返回可直接查看的图片。正文用 index（从 1 开始），评论配图加 comment_id，图片附件用 attachment_id。",
+    inputSchema: {
+      key: id,
+      index: z.number().int().positive().optional(),
+      comment_id: id.optional(),
+      attachment_id: id.optional(),
+    },
+    annotations: { readOnlyHint: true },
+  },
+  readImage,
+);
+if (downloadDir)
+  tool(
+    "download_attachment",
+    "下载文件至本机配置的专用目录，不执行文件。",
+    { key: id, attachment_id: id, comment_id: id.optional() },
+    download,
+    false,
+  );
+if (writesEnabled)
+  tool(
+    "add_comment",
+    "仅用户明确要求时发表纯文本评论或回复，可能通知相关人员。结果不明确时请先查评论。",
+    {
+      key: id,
+      content: z.string().trim().min(1).max(10000),
+      reply_comment_id: id.optional(),
+      confirm: z.literal(true),
+    },
+    async ({ key, content, reply_comment_id }) => {
+      const item = await workitem(key);
+      if (item.is_archived || item.is_deleted)
+        throw Error("不能评论已归档或已删除的工作项");
+      if (reply_comment_id) {
+        const parent = await get("comments/" + reply_comment_id, {
+          principal_type: "workitem",
+          principal_id: item.id,
+        });
+        if (parent.id !== reply_comment_id || parent.is_deleted)
+          throw Error("回复目标无效");
+      }
+      return postComment(item.id, content, reply_comment_id);
+    },
+    false,
+  );
 await server.connect(new StdioServerTransport());
