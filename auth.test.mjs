@@ -1,18 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import cp from "node:child_process";
-import { syncBuiltinESMExports } from "node:module";
 
 test("企业令牌并发复用、临期更新及未授权重试", async (t) => {
   process.env.PINGCODE_AUTH = "enterprise";
-  t.mock.method(cp, "execFileSync", () =>
-    JSON.stringify({ client_id: "demo", client_secret: "demo" }),
-  );
-  syncBuiltinESMExports();
-  t.after(() => {
-    t.mock.restoreAll();
-    syncBuiltinESMExports();
-  });
+  process.env.PINGCODE_CLIENT_ID = "demo";
+  process.env.PINGCODE_CLIENT_SECRET = "demo";
   let count = 0,
     denied = 0;
   let now = Date.now();

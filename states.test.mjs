@@ -1,16 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import cp from "node:child_process";
-import { syncBuiltinESMExports } from "node:module";
 
 test("工作项状态修改只发送状态字段，并回读核验", async (t) => {
   process.env.PINGCODE_AUTH = "personal";
-  t.mock.method(cp, "execFileSync", () => "demo");
-  syncBuiltinESMExports();
-  t.after(() => {
-    t.mock.restoreAll();
-    syncBuiltinESMExports();
-  });
+  process.env.PINGCODE_ALLOW_WRITE = "true";
+  process.env.PINGCODE_TOKEN = "demo";
   const { updateState } = await import("./states.mjs");
   const values = ["新提交", "已修复", "关闭", "已拒绝", "处理中"].map(
     (name, i) => ({

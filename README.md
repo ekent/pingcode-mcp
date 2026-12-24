@@ -1,72 +1,75 @@
 # PingCode MCP
 
-通过标准输入输出为本机 MCP 客户端提供六个查询工具和一个状态更新工具。支持 macOS、Node.js 22 及以上版本和 Swift 编译器。
+[English](README.en.md) · [MIT](LICENSE) · [安全说明](SECURITY.md) · [PingCode API](https://open.pingcode.com/)
 
-## 首次安装
+让 AI 助手在本机通过标准输入输出连接 PingCode 公有云。按负责人筛选工作项，阅读描述、评论和附件列表，修复完成后可按团队流程更新状态。社区项目，默认只读。
 
-在仓库目录运行以下命令。已有可用的钥匙串助手时可跳过编译，重新编译后 macOS 可能要求重新授权。
+> **试一试**　“列出分配给我的缺陷，按优先级排序。打开 DEMO-123，结合评论整理复现步骤，先不要修改状态。”
 
-```sh
-npm ci --ignore-scripts
-npm run build
+## 快速接入
+
+需要 Node.js 22+ 和支持 stdio 的 MCP 客户端。PingCode 头像菜单 → 访问令牌 → 新建，按需授予个人信息、项目和工作项读取权限。用客户端的密钥管理功能向子进程注入 `PINGCODE_TOKEN`，不要把凭据放进项目配置或聊天记录。
+
+以下是支持 `mcpServers` 的客户端配置。使用 GitHub 上指定版本的源码包，无需全局安装。
+
+```json
+{
+  "mcpServers": {
+    "pingcode": {
+      "command": "npx",
+      "args": ["-y", "https://codeload.github.com/ekent/pingcode-mcp/tar.gz/refs/tags/v1.3.0"]
+    }
+  }
+}
 ```
 
-在 PingCode 头像菜单的「访问令牌」中新建个人令牌。查询需要个人信息、项目和工作项读取权限，修改状态还需要工作项写入权限。在 zsh 中执行以下命令，按提示输入令牌。令牌保存在当前用户的 macOS 钥匙串中，服务名为 T3-PingCode-Local。
+Windows 若无法直接启动 npx，可用下方源码方式。支持表单配置的客户端填同样的命令和参数即可。重启客户端，要求助手调用 `projects` 列出可见项目，验证凭据是否有效。
 
-```zsh
-read -rs 'pat?PingCode 令牌：'
-printf '%s' "$pat" | ./key add
-unset pat
-```
+## 配置
 
-已有同名凭据时无需重复添加。更换令牌时先在 PingCode 撤销旧令牌，再用「钥匙串访问」删除对应旧条目。不要单独运行钥匙串助手，它会将令牌输出到标准输出。
-
-## 接入客户端
-
-用 `node -p process.execPath` 获取 Node 绝对路径作为 MCP 的 command，将本仓库的 server.mjs 绝对路径作为 args 的唯一元素。无需在客户端填写令牌。可用 `npm start` 手动启动服务，进程会等待客户端请求。
-
-| 工具 | 用途 |
+| 环境变量 | 用途 |
 | --- | --- |
-| projects | 列出可访问项目 |
-| workitems | 按关键词、项目、负责人、状态、类型、迭代或优先级筛选，mine 为 true 时只查分配给自己的工作项 |
-| workitem | 按完整编号或内部 ID 查询详情 |
-| comments | 按工作项内部 ID 获取评论 |
-| attachments | 按工作项内部 ID 获取附件列表 |
-| workitem_states | 查询当前状态及该项目和类型的状态方案 |
-| update_workitem_state | 校验预期状态后修改单个工作项状态 |
+| `PINGCODE_TOKEN` | 个人访问令牌，个人模式下直接使用 |
+| `PINGCODE_CLIENT_ID` / `PINGCODE_CLIENT_SECRET` | 企业后台 → 应用 → 凭据管理 → Client Credentials，两项一起提供 |
+| `PINGCODE_AUTH` | 可选，`personal` 或 `enterprise`。未指定时优先使用个人令牌，其次是企业凭据 |
+| `PINGCODE_MEMBER_ID` | 企业模式使用 `mine=true` 时需要本人在 PingCode 的成员 ID |
+| `PINGCODE_ALLOW_WRITE` | 仅精确值 `true` 才注册状态更新工具。升级旧版后也需显式开启 |
 
-## 状态流转
+企业令牌只缓存在进程内，首次请求时申请，到期前 24 小时内的下一次请求自动更新。遇到 401 时重新申请并重试一次。不会后台轮询，也不会自动切换身份。macOS 用户可选用[钥匙串](docs/keychain.md)。
 
-先调用 `workitem_states` 查看当前状态。列表来自状态方案，具体流转仍需通过 PingCode 校验。仅查询时不要调用写入工具。修复并自测通过后，按实际原状态调用 `update_workitem_state`，例如：
+## 工具
+
+| 工具 | 用法 |
+| --- | --- |
+| `projects` | 查看项目名称、标识及 ID |
+| `workitems` | 按关键词、项目、负责人、状态、类型、优先级和迭代筛选，`mine=true` 优先于负责人参数 |
+| `workitem` | 按完整编号或内部 ID 读取详情 |
+| `comments` / `attachments` | 用详情里的 `id` 作为 `workitem_id` 查询评论或附件列表，不下载文件 |
+| `workitem_states` | 获取当前状态和工作项类型的状态方案，实际流转由 PingCode 校验 |
+| `update_workitem_state` | 可选，仅修改一个工作项的状态 |
+
+列表分页从 `page_index=0` 开始，`page_size` 默认 20，最大 50。
+
+### 示例：将修复完成的缺陷交给产品验收
+
+授予工作项写入权限（`pcp:write:pjm:workitem`），设置 `PINGCODE_ALLOW_WRITE=true` 并重启。先用 `workitem_states` 查询当前状态，确认修复和自测完成后调用 `update_workitem_state`：
 
 ```json
 {"key":"DEMO-123","expected_state":"处理中","target_state":"已修复"}
 ```
 
-只提交状态字段。目标已达成时跳过写入。工具禁止转入关闭类状态（含已拒绝），关闭由产品验收后执行。写前再次读取工作项以检查变化，检查和写入之间仍有并发窗口。回读未确认或网络异常时先核对实际状态。
+工具拒绝转入关闭类状态（包括类型为 closed 的“已拒绝”）。已达到目标时跳过写入。写前复核、写后回读，无法消除两次请求之间的并发窗口。结果不明确时先回查。
 
-## 验证
-
-运行 `npm test` 通过 MCP 客户端查询真实数据。默认选择分配给当前账号的首个工作项，也可以用 `PINGCODE_TEST_KEY=DEMO-123 npm test` 指定当前账号负责的工作项。测试需要至少一个可查询的工作项。
-
-## 企业应用模式
-
-在管理后台的「应用 → 凭据管理」创建 Client Credentials 应用。查询时按需分配读取权限，修改状态另需工作项写入权限（`pcp:write:pjm:workitem`）。企业凭据独立保存在 macOS 钥匙串的 T3-PingCode-Enterprise 条目。首次配置时运行以下 zsh 命令，已有凭据时跳过。
-
-```zsh
-npm run build:enterprise
-read -r 'cid?Client ID：'
-read -rs 'secret?Client Secret：'
-printf '%s\n%s' "$cid" "$secret" | node -e 'const [client_id,client_secret]=require("fs").readFileSync(0,"utf8").split("\n");process.stdout.write(JSON.stringify({client_id,client_secret}))' | ./enterprise-key --enterprise add
-unset cid secret
-```
-
-在工具目录创建已被 Git 忽略的 local.json，内容为 `{"auth":"enterprise","memberId":"替换为本人在 PingCode 的成员 ID"}`。成员 ID 用于 mine 筛选。若已有个人令牌，可在本机运行以下命令核对 ID。
+## 源码运行和贡献
 
 ```sh
-PINGCODE_AUTH=personal node --input-type=module -e 'import {memberId} from "./api.mjs"; console.log(await memberId())'
+git clone https://github.com/ekent/pingcode-mcp.git
+cd pingcode-mcp
+npm ci --ignore-scripts
+npm test
+node server.mjs --version
 ```
 
-客户端环境变量 PINGCODE_AUTH 优先于本地配置。enterprise 使用企业凭据，personal 显式切换回个人令牌。修改后重启 MCP 进程。企业模式首次查询时获取令牌，缓存在进程内，剩余有效期不足一天时在下次请求前更新。收到 HTTP 401 后重新申请并重试一次。企业应用被删除或密钥被重置时需要人工更新凭据，不会自动切换身份。
+客户端命令用 `node`，参数为 `server.mjs` 的绝对路径。直接运行时会等待 MCP 请求。离线测试无需账号。可选的 `npm run test:live` 使用真实凭据，只查询数据，要求至少一个分配给自己的工作项。
 
-运行 `node --test auth.test.mjs states.test.mjs` 离线验证续期和状态修改逻辑。运行 `npm test` 验证真实查询。
+欢迎提交 PR。请补充离线测试，并使用虚构示例，勿附带真实业务数据。

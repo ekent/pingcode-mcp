@@ -6,6 +6,7 @@ const c = new Client({ name: "check", version: "1" });
 await c.connect(
   new StdioClientTransport({
     command: process.execPath,
+    env: { ...process.env, PINGCODE_ALLOW_WRITE: "false" },
     args: [fileURLToPath(new URL("./server.mjs", import.meta.url))],
   }),
 );
@@ -16,10 +17,8 @@ async function call(name, args = {}) {
 }
 try {
   const { tools } = await c.listTools();
-  assert.deepEqual(
-    tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name),
-    ["update_workitem_state"],
-  );
+  assert.ok(tools.some((t) => t.name === "workitem_states"));
+  assert.ok(tools.every((t) => t.annotations?.readOnlyHint));
   console.log(tools.map((t) => t.name));
   const d = await call("workitems", {
     mine: true,

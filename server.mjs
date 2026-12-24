@@ -1,9 +1,24 @@
+#!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { workitem, states, updateState } from "./states.mjs";
-import { get, memberId } from "./api.mjs";
-const server = new McpServer({ name: "pingcode", version: "1.2.0" });
+import { get, memberId, writesEnabled } from "./api.mjs";
+import { readFileSync } from "node:fs";
+const { version } = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+);
+if (process.argv.includes("--version")) {
+  console.log(version);
+  process.exit(0);
+}
+if (process.argv.includes("--help")) {
+  console.log(
+    "pingcode-mcp [--version] [--help]\nMCP stdio server. Set PINGCODE_TOKEN or PINGCODE_CLIENT_ID + PINGCODE_CLIENT_SECRET. State updates require PINGCODE_ALLOW_WRITE=true.\nhttps://github.com/ekent/pingcode-mcp",
+  );
+  process.exit(0);
+}
+const server = new McpServer({ name: "pingcode", version });
 const id = z.string().regex(/^[a-zA-Z0-9_-]+$/);
 const page = {
   page_index: z.number().int().nonnegative().default(0),
@@ -83,17 +98,18 @@ tool(
   },
 );
 const stateName = z.string().trim().min(1);
-tool(
-  "update_workitem_state",
-  "修改单个工作项状态。先查当前状态，修复并自测通过后设为已修复，不得关闭。",
-  {
-    key: id,
-    expected_state: stateName.describe("当前状态名称"),
-    target_state: stateName.describe("目标状态名称"),
-  },
-  updateState,
-  false,
-);
+if (writesEnabled)
+  tool(
+    "update_workitem_state",
+    "修改单个工作项状态。先查当前状态，修复并自测通过后设为已修复，不得关闭。",
+    {
+      key: id,
+      expected_state: stateName.describe("当前状态名称"),
+      target_state: stateName.describe("目标状态名称"),
+    },
+    updateState,
+    false,
+  );
 for (const path of ["comments", "attachments"]) {
   tool(
     path,

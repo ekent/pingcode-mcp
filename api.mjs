@@ -4,10 +4,29 @@ import { readFileSync, existsSync } from "node:fs";
 
 const file = new URL("./local.json", import.meta.url);
 const config = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-const mode = process.env.PINGCODE_AUTH || config.auth || "personal";
+const env = process.env;
+const mode =
+  env.PINGCODE_AUTH ||
+  (env.PINGCODE_TOKEN
+    ? "personal"
+    : env.PINGCODE_CLIENT_ID || env.PINGCODE_CLIENT_SECRET
+      ? "enterprise"
+      : config.auth || "personal");
+export const writesEnabled = env.PINGCODE_ALLOW_WRITE === "true";
 if (!["personal", "enterprise"].includes(mode)) throw Error("未知鉴权方式");
 const enterprise = mode === "enterprise";
 function readKey() {
+  if (!enterprise && env.PINGCODE_TOKEN) return env.PINGCODE_TOKEN.trim();
+  if (enterprise && (env.PINGCODE_CLIENT_ID || env.PINGCODE_CLIENT_SECRET)) {
+    if (!env.PINGCODE_CLIENT_ID || !env.PINGCODE_CLIENT_SECRET)
+      throw Error("需要同时提供企业应用 ID 和密钥");
+    return JSON.stringify({
+      client_id: env.PINGCODE_CLIENT_ID,
+      client_secret: env.PINGCODE_CLIENT_SECRET,
+    });
+  }
+  if (process.platform !== "darwin")
+    throw Error("请配置 PINGCODE_TOKEN 或企业应用凭据");
   try {
     return execFileSync(
       fileURLToPath(
@@ -57,13 +76,15 @@ async function credentials() {
 }
 export async function memberId() {
   if (!enterprise) return (await get("myself")).id;
-  if (!config.memberId) throw Error("企业模式需要在 local.json 设置 memberId");
-  return config.memberId;
+  const id = env.PINGCODE_MEMBER_ID || config.memberId;
+  if (!id) throw Error("企业模式查询本人工作项需要 PINGCODE_MEMBER_ID");
+  return id;
 }
 export function get(path, params = {}) {
   return request(path, params);
 }
 export function patchState(id, stateId) {
+  if (!writesEnabled) throw Error("工作项写入未启用");
   return request(
     "pjm/workitems/" + encodeURIComponent(id),
     {},
