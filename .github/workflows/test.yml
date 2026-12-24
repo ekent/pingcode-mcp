@@ -1,12 +1,17 @@
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   offline:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # GitHub 的 macOS ARM 执行器容量紧张，手动运行时再加入 macOS。
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
         node: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
